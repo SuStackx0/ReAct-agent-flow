@@ -13,10 +13,6 @@ def route_after_supervisor(state: GraphState) -> list[str]:
     return state["agents_to_run"]
 
 
-def route_after_workers(state: GraphState) -> str:
-    """After parallel workers finish, always go to critic."""
-    return "critic"
-
 
 def build_graph() -> StateGraph:
     graph = StateGraph(GraphState)
