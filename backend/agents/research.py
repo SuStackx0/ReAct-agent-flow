@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage
-from backend.models.llm import get_llm
-from backend.schemas.state import GraphState
+from models.llm import get_llm
+from schemas.state import GraphState
 
 RESEARCH_PROMPT = """You are a research agent. Provide concise, factual information.
 Keep your response under 200 words. No fluff.

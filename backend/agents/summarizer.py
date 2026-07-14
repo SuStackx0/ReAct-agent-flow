@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage
-from backend.models.llm import get_llm
-from backend.schemas.state import GraphState
+from models.llm import get_llm
+from schemas.state import GraphState
 
 SUMMARIZER_PROMPT = """You are a summarizer agent. Merge the information below into one concise answer.
 Keep it under 150 words.

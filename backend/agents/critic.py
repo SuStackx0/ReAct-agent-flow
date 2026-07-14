@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage
-from backend.models.llm import get_llm
-from backend.schemas.state import GraphState
+from models.llm import get_llm
+from schemas.state import GraphState
 
 CRITIC_PROMPT = """You are a critic agent. Review the answer below for mistakes and clarity.
 Fix issues and return the improved final answer only. No meta-commentary.

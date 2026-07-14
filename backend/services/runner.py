@@ -1,8 +1,8 @@
 import time
 from typing import AsyncGenerator
-from backend.graph.graph import compiled_graph
-from backend.schemas.events import AgentEvent
-from backend.schemas.state import GraphState
+from graph.graph import compiled_graph
+from schemas.events import AgentEvent
+from schemas.state import GraphState
 
 # nodes we care about — ignore LangGraph's internal chain wrappers
 TRACKED_NODES = {"supervisor", "research", "coding", "summarizer", "critic"}

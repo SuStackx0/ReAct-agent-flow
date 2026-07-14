@@ -1,0 +1,255 @@
+Multi-Agent AI System using Ollama - Claude Code Prompt
+
+Build a simple, clean, and educational multi-agent AI application that demonstrates how a supervisor agent can spawn and coordinate multiple sub-agents. The goal is to understand agent orchestration rather than build a production-ready system.
+
+Tech Stack
+
+- Backend: FastAPI
+- Agent Framework: LangGraph (using LangChain where needed)
+- Local LLM: Ollama
+- Model: Configurable through environment variable (default: qwen3:8b or qwen3:4b)
+- Frontend: React + Vite
+- Styling: Tailwind CSS
+- Containerization: Docker & Docker Compose
+
+Core Features
+
+1. Simple UI
+
+Create a modern dashboard with:
+
+- Chat panel for user input
+- Live visualization of agent execution
+- Timeline showing each agent's status
+- Final response panel
+- Logs panel displaying what each agent is doing
+- Display execution time for every agent
+
+The UI should update in real time while agents execute.
+
+---
+
+2. Agent Architecture
+
+Implement these agents:
+
+- Supervisor Agent
+- Research Agent
+- Coding Agent
+- Summarizer Agent
+- Critic Agent
+
+Workflow:
+
+User
+
+↓
+
+Supervisor
+
+↓
+
+Determine required agents
+
+↓
+
+Spawn required agents in parallel
+
+↓
+
+Collect outputs
+
+↓
+
+Critic reviews
+
+↓
+
+Return final answer
+
+The Supervisor should only spawn agents relevant to the task.
+
+Example:
+
+- "Explain transformers" → Research + Summarizer
+- "Write Python code" → Coding + Critic
+- "Compare React vs Vue" → Research + Summarizer + Critic
+
+---
+
+3. Agent Flow Visualization
+
+The UI should visually display:
+
+User
+↓
+Supervisor
+├── Research
+├── Coding
+├── Summarizer
+└── Critic
+↓
+Final Response
+
+Each node should show one of these states:
+
+- Waiting
+- Running
+- Finished
+- Failed
+
+Use different colors for each state.
+
+Animate transitions so the execution flow is easy to follow.
+
+---
+
+4. Real-Time Updates
+
+Use WebSockets so the frontend receives live events such as:
+
+- Agent started
+- Agent completed
+- Agent failed
+- Supervisor decision
+- Final response
+
+Do not poll the backend.
+
+---
+
+5. Ollama Integration
+
+Connect to Ollama running inside Docker.
+
+Use a configurable model.
+
+Example:
+
+MODEL=qwen3:8b
+
+All agents should share the same Ollama model.
+
+Do not load multiple copies of the model.
+
+---
+
+6. Simple Agent Prompts
+
+Supervisor
+
+- Decide which agents are required.
+- Keep reasoning short.
+- Return only required agent names.
+
+Research Agent
+
+- Gather factual information.
+- Produce concise notes.
+
+Coding Agent
+
+- Write clean code.
+- Explain only when necessary.
+
+Summarizer Agent
+
+- Merge information into a concise answer.
+
+Critic Agent
+
+- Check for mistakes.
+- Improve clarity.
+
+---
+
+7. Backend Structure
+
+Organize code cleanly:
+
+backend/
+agents/
+graph/
+models/
+api/
+services/
+schemas/
+utils/
+
+Keep every file small and easy to understand.
+
+---
+
+8. Frontend Structure
+
+frontend/
+components/
+pages/
+hooks/
+services/
+types/
+
+Use React best practices.
+
+---
+
+9. Docker
+
+The project must run with a single command:
+
+docker compose up
+
+Docker Compose should start:
+
+- frontend
+- backend
+- ollama
+
+Automatically pull the configured Ollama model on first startup if it is not already available.
+
+No manual setup beyond Docker should be required.
+
+---
+
+10. Nice UI
+
+Create a clean dark theme.
+
+Include:
+
+- Agent cards
+- Status badges
+- Execution timeline
+- Chat bubbles
+- Scrollable logs
+- Responsive layout
+
+Keep the design simple and uncluttered.
+
+---
+
+11. Documentation
+
+Provide a README containing:
+
+- Architecture diagram
+- Folder structure
+- Setup instructions
+- How LangGraph is used
+- How agents communicate
+- How WebSockets work
+- How to swap Ollama models
+
+---
+
+12. Code Quality
+
+- Use type hints everywhere.
+- Write readable code.
+- Avoid unnecessary abstractions.
+- Add comments explaining important LangGraph concepts.
+- Follow clean architecture principles.
+
+The project should prioritize clarity and learning over complexity.
+
+The finished application should feel like a visual playground for understanding how supervisor-based multi-agent systems work locally with Ollama and LangGraph.

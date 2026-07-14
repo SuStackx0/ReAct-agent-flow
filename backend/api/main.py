@@ -1,6 +1,6 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from backend.services.runner import run_graph
+from services.runner import run_graph
 
 app = FastAPI(title="Multi-Agent System")
 

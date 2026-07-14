@@ -1,11 +1,11 @@
 from langgraph.graph import StateGraph, START, END
 
-from backend.schemas.state import GraphState
-from backend.agents.supervisor import supervisor_node
-from backend.agents.research import research_node
-from backend.agents.coding import coding_node
-from backend.agents.summarizer import summarizer_node
-from backend.agents.critic import critic_node
+from schemas.state import GraphState
+from agents.supervisor import supervisor_node
+from agents.research import research_node
+from agents.coding import coding_node
+from agents.summarizer import summarizer_node
+from agents.critic import critic_node
 
 
 def route_after_supervisor(state: GraphState) -> list[str]:

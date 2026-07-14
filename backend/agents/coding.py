@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage
-from backend.models.llm import get_llm
-from backend.schemas.state import GraphState
+from models.llm import get_llm
+from schemas.state import GraphState
 
 CODING_PROMPT = """You are a coding agent. Write clean, working code.
 Add a brief explanation only if necessary.
