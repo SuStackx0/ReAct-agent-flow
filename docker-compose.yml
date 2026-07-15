@@ -12,9 +12,9 @@ services:
       - MODEL=${MODEL:-qwen3:4b}
     healthcheck:
       test: ["CMD-SHELL", "ollama list | grep -q ${MODEL:-qwen3:4b}"]
-      interval: 10s
+      interval: 15s
       timeout: 5s
-      retries: 20                          # model pull can take a few minutes
+      retries: 120                         # first-time model pull (~5 GB) can take 20+ minutes
       start_period: 30s
 
   backend:
