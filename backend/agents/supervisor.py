@@ -23,8 +23,8 @@ Rules:
 - Your final answer must be natural language — never raw JSON, never a tool call format.
 
 Strategy:
-1. Iteration 1: call the tools needed to gather information.
-2. Iteration 2: review results, call summarizer or critic if needed, or give final answer.
+1. Iteration 1: call the tools needed to gather information. Do NOT call critic on iteration 1 — there are no results to review yet.
+2. Iteration 2: review results, call summarizer or critic if needed, or give final answer. Only call critic on iteration 2 or later, after you have actual tool results to review.
 3. Iteration 3 (if reached): you MUST give a plain text final answer — no more tool calls."""
 
 
