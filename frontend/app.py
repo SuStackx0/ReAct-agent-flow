@@ -139,6 +139,9 @@ if query:
                     agent_states[agent] = "error"
                     logs.append(f"[{ts()}] {agent} ERROR: {message}")
 
+                elif etype == "tool_call":
+                    logs.append(f"[{ts()}] supervisor tool call: {message}")
+
                 elif etype == "final_answer":
                     answer_slot.markdown(
                         f'<div class="final-box">{message}</div>',

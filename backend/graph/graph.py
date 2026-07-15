@@ -9,8 +9,8 @@ from agents.critic import critic_node
 
 
 def route_after_supervisor(state: GraphState) -> list[str]:
-    """Conditional edge: returns the list of nodes to run next."""
-    return state["agents_to_run"]
+    """Run selected workers in parallel; Critic always runs after them."""
+    return [agent for agent in state["agents_to_run"] if agent != "critic"]
 
 
 
@@ -27,7 +27,7 @@ def build_graph() -> StateGraph:
     # fixed edge: always start at supervisor
     graph.add_edge(START, "supervisor")
 
-    # conditional edge: supervisor returns which agents to run
+    # conditional edge: native tool calls select worker nodes to run in parallel
     # LangGraph sees a list → runs them all in parallel
     graph.add_conditional_edges(
         "supervisor",
@@ -36,9 +36,12 @@ def build_graph() -> StateGraph:
             "research": "research",
             "coding": "coding",
             "summarizer": "summarizer",
-            "critic": "critic",
         },
     )
+
+    # Critic is an unconditional final review. LangGraph waits for any selected
+    # worker edges before it runs this node.
+    graph.add_edge("supervisor", "critic")
 
     # each worker feeds into critic when done
     graph.add_edge("research", "critic")

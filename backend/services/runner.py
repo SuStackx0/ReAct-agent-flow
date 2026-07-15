@@ -4,18 +4,14 @@ from graph.graph import compiled_graph
 from schemas.events import AgentEvent
 from schemas.state import GraphState
 
-# nodes we care about — ignore LangGraph's internal chain wrappers
 TRACKED_NODES = {"supervisor", "research", "coding", "summarizer", "critic"}
 
 
 async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
-    """
-    Runs the compiled LangGraph and yields AgentEvents as each node
-    starts and finishes. The WebSocket handler iterates this generator.
-    """
     initial_state: GraphState = {
         "user_input": user_input,
         "agents_to_run": [],
+        "delegations": [],
         "research_output": None,
         "coding_output": None,
         "summarizer_output": None,
@@ -24,16 +20,14 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
         "errors": [],
     }
 
-    # track start times so we can compute duration per agent
     start_times: dict[str, float] = {}
 
-    # astream_events yields a stream of dicts — each has "event" and "name" keys
     async for event in compiled_graph.astream_events(initial_state, version="v2"):
-        event_type = event["event"]   # e.g. "on_chain_start", "on_chain_end"
+        event_type = event["event"]
         node_name = event.get("name", "")
 
         if node_name not in TRACKED_NODES:
-            continue  # skip internal LangGraph wrapper events
+            continue
 
         if event_type == "on_chain_start":
             start_times[node_name] = time.time()
@@ -42,9 +36,17 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
         elif event_type == "on_chain_end":
             elapsed = time.time() - start_times.get(node_name, time.time())
             duration_ms = int(elapsed * 1000)
-
             output = event.get("data", {}).get("output", {})
             message = _extract_message(node_name, output)
+
+            # emit one tool_call event per delegation before agent_done
+            if node_name == "supervisor":
+                for delegated_agent in output.get("delegations", []):
+                    yield AgentEvent(
+                        event="tool_call",
+                        agent="supervisor",
+                        message=f"delegate_to_{delegated_agent}",
+                    )
 
             yield AgentEvent(
                 event="agent_done",
@@ -53,13 +55,8 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
                 duration_ms=duration_ms,
             )
 
-            # when critic finishes, also emit the final answer as a separate event
             if node_name == "critic" and message:
-                yield AgentEvent(
-                    event="final_answer",
-                    agent="critic",
-                    message=message,
-                )
+                yield AgentEvent(event="final_answer", agent="critic", message=message)
 
         elif event_type == "on_chain_error":
             yield AgentEvent(
@@ -70,9 +67,8 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
 
 
 def _extract_message(node_name: str, output: dict) -> str | None:
-    """Pull the relevant output string from the node's state update."""
     key_map = {
-        "supervisor": "agents_to_run",
+        "supervisor": "delegations",
         "research": "research_output",
         "coding": "coding_output",
         "summarizer": "summarizer_output",

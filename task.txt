@@ -12,40 +12,13 @@ Tech Stack
 - Styling: Tailwind CSS
 - Containerization: Docker & Docker Compose
 
-Core Features
-
-1. Simple UI
-
-Create a modern dashboard with:
-
-- Chat panel for user input
-- Live visualization of agent execution
-- Timeline showing each agent's status
-- Final response panel
-- Logs panel displaying what each agent is doing
-- Display execution time for every agent
-
-The UI should update in real time while agents execute.
-
----
-
-2. Agent Architecture
-
-Implement these agents:
+le panel
 
 - Supervisor Agent
 - Research Agent
 - Coding Agent
 - Summarizer Agent
-- Critic Agent
-
-Workflow:
-
-User
-
-↓
-
-Supervisor
+- 
 
 ↓
 
@@ -60,7 +33,6 @@ Spawn required agents in parallel
 Collect outputs
 
 ↓
-
 Critic reviews
 
 ↓

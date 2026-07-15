@@ -1,35 +1,83 @@
 from langchain_core.messages import HumanMessage
+from langchain_core.tools import tool
+from pydantic import BaseModel
 from models.llm import get_llm
 from schemas.state import GraphState
 
-SUPERVISOR_PROMPT = """You are a supervisor that routes tasks to specialist agents.
 
-Available agents:
-- research: for factual questions, explanations, comparisons
-- coding: for writing, debugging, or explaining code
-- summarizer: for condensing or merging information
-- critic: for reviewing, checking mistakes, improving clarity
+class _NoArgs(BaseModel):
+    pass
+
+
+@tool("delegate_to_research", args_schema=_NoArgs)
+def delegate_to_research() -> str:
+    """Delegate fact-finding, explanation, or comparison work to the Research agent."""
+    return ""
+
+
+@tool("delegate_to_coding", args_schema=_NoArgs)
+def delegate_to_coding() -> str:
+    """Delegate code writing, debugging, or code explanation to the Coding agent."""
+    return ""
+
+
+@tool("delegate_to_summarizer", args_schema=_NoArgs)
+def delegate_to_summarizer() -> str:
+    """Delegate merging or condensing of multiple outputs to the Summarizer agent."""
+    return ""
+
+
+@tool("delegate_to_critic", args_schema=_NoArgs)
+def delegate_to_critic() -> str:
+    """Delegate review, mistake-checking, or clarity improvement to the Critic agent."""
+    return ""
+
+
+DELEGATION_TOOLS = [
+    delegate_to_research,
+    delegate_to_coding,
+    delegate_to_summarizer,
+    delegate_to_critic,
+]
+
+TOOL_TO_AGENT = {
+    "delegate_to_research": "research",
+    "delegate_to_coding": "coding",
+    "delegate_to_summarizer": "summarizer",
+    "delegate_to_critic": "critic",
+}
+
+SUPERVISOR_PROMPT = """You are a supervisor that delegates tasks to specialist agents using tools.
+
+Available delegation tools:
+- delegate_to_research: for factual questions, explanations, comparisons
+- delegate_to_coding: for writing, debugging, or explaining code
+- delegate_to_summarizer: for condensing or merging multiple outputs
+- delegate_to_critic: for reviewing mistakes or improving clarity
 
 User request: {user_input}
 
-Which agents are needed? Reply with ONLY a comma-separated list of agent names.
-Example: research,summarizer
-Do not explain. Do not add punctuation. Just the names."""
+Call only the tools you need. Do not over-delegate."""
 
 
 async def supervisor_node(state: GraphState) -> dict:
     llm = get_llm()
+    bound = llm.bind_tools(DELEGATION_TOOLS)
     prompt = SUPERVISOR_PROMPT.format(user_input=state["user_input"])
 
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-    raw = response.content.strip().lower()
+    response = await bound.ainvoke([HumanMessage(content=prompt)])
 
-    # parse "research,summarizer" → ["research", "summarizer"]
-    valid = {"research", "coding", "summarizer", "critic"}
-    agents_to_run = [a.strip() for a in raw.split(",") if a.strip() in valid]
+    # deduplicate and filter to recognised tools only — order preserved
+    seen: set[str] = set()
+    delegations: list[str] = []
+    for call in response.tool_calls:
+        agent = TOOL_TO_AGENT.get(call["name"])
+        if agent and agent not in seen:
+            seen.add(agent)
+            delegations.append(agent)
 
-    # always include critic as a final review step
-    if "critic" not in agents_to_run:
-        agents_to_run.append("critic")
+    # fallback: if the model made no tool calls, default to research + summarizer
+    if not delegations:
+        delegations = ["research", "summarizer"]
 
-    return {"agents_to_run": agents_to_run}
+    return {"agents_to_run": delegations, "delegations": delegations}

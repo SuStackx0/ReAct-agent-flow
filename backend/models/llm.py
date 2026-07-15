@@ -7,3 +7,6 @@ def get_llm() -> ChatOllama:
         base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
         temperature=0.3,   # low = more deterministic, better for structured agent output
     )
+
+
+

@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from typing import Literal, Optional
 
 AgentName = Literal["supervisor", "research", "coding", "summarizer", "critic"]
-EventType = Literal["agent_start", "agent_done", "agent_error", "final_answer"]
+EventType = Literal["agent_start", "agent_done", "agent_error", "tool_call", "final_answer"]
 
 class AgentEvent(BaseModel):
     event: EventType
