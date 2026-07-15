@@ -1,83 +1,77 @@
 import time
 from typing import AsyncGenerator
+from langchain_core.messages import HumanMessage
 from graph.graph import compiled_graph
 from schemas.events import AgentEvent
-from schemas.state import GraphState
+from schemas.state import AgentState
 
-TRACKED_NODES = {"supervisor", "research", "coding", "summarizer", "critic"}
+AGENT_TOOL_NAMES = {"research", "coding", "summarizer", "critic"}
 
 
 async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
-    initial_state: GraphState = {
-        "user_input": user_input,
-        "agents_to_run": [],
-        "delegations": [],
-        "research_output": None,
-        "coding_output": None,
-        "summarizer_output": None,
-        "critic_output": None,
-        "final_answer": None,
-        "errors": [],
+    initial_state: AgentState = {
+        "messages": [HumanMessage(content=user_input)],
+        "iterations": 0,
     }
 
     start_times: dict[str, float] = {}
 
     async for event in compiled_graph.astream_events(initial_state, version="v2"):
-        event_type = event["event"]
-        node_name = event.get("name", "")
+        etype = event["event"]
+        name = event.get("name", "")
 
-        if node_name not in TRACKED_NODES:
-            continue
+        # ── supervisor node ──────────────────────────────────────────────
+        if name == "supervisor":
+            if etype == "on_chain_start":
+                start_times["supervisor"] = time.time()
+                iteration = event.get("metadata", {}).get("checkpoint_ns", "")
+                yield AgentEvent(event="agent_start", agent="supervisor",
+                                 message=f"iteration {_iter_count(start_times)}")
 
-        if event_type == "on_chain_start":
-            start_times[node_name] = time.time()
-            yield AgentEvent(event="agent_start", agent=node_name)
+            elif etype == "on_chain_end":
+                duration_ms = _elapsed(start_times, "supervisor")
+                output = event.get("data", {}).get("output", {})
+                messages = output.get("messages", [])
+                last = messages[-1] if messages else None
 
-        elif event_type == "on_chain_end":
-            elapsed = time.time() - start_times.get(node_name, time.time())
-            duration_ms = int(elapsed * 1000)
-            output = event.get("data", {}).get("output", {})
-            message = _extract_message(node_name, output)
+                if last and getattr(last, "tool_calls", None):
+                    # supervisor is delegating — emit one tool_call event per call
+                    for tc in last.tool_calls:
+                        if tc["name"] in AGENT_TOOL_NAMES:
+                            yield AgentEvent(event="tool_call", agent="supervisor",
+                                             message=tc["name"])
+                    yield AgentEvent(event="agent_done", agent="supervisor",
+                                     duration_ms=duration_ms)
+                else:
+                    # no tool calls → this is the final answer
+                    final = last.content.strip() if last else ""
+                    yield AgentEvent(event="agent_done", agent="supervisor",
+                                     message=final, duration_ms=duration_ms)
+                    yield AgentEvent(event="final_answer", agent="supervisor",
+                                     message=final)
 
-            # emit one tool_call event per delegation before agent_done
-            if node_name == "supervisor":
-                for delegated_agent in output.get("delegations", []):
-                    yield AgentEvent(
-                        event="tool_call",
-                        agent="supervisor",
-                        message=f"delegate_to_{delegated_agent}",
-                    )
+        # ── individual tool executions ───────────────────────────────────
+        elif name in AGENT_TOOL_NAMES:
+            if etype == "on_tool_start":
+                start_times[name] = time.time()
+                yield AgentEvent(event="agent_start", agent=name)
 
-            yield AgentEvent(
-                event="agent_done",
-                agent=node_name,
-                message=message,
-                duration_ms=duration_ms,
-            )
+            elif etype == "on_tool_end":
+                duration_ms = _elapsed(start_times, name)
+                output = event.get("data", {}).get("output", "")
+                preview = str(output)[:120] if output else ""
+                yield AgentEvent(event="agent_done", agent=name,
+                                 message=preview, duration_ms=duration_ms)
 
-            if node_name == "critic" and message:
-                yield AgentEvent(event="final_answer", agent="critic", message=message)
-
-        elif event_type == "on_chain_error":
-            yield AgentEvent(
-                event="agent_error",
-                agent=node_name,
-                message=str(event.get("data", {}).get("error", "unknown error")),
-            )
+            elif etype == "on_tool_error":
+                yield AgentEvent(event="agent_error", agent=name,
+                                 message=str(event.get("data", {}).get("error", "")))
 
 
-def _extract_message(node_name: str, output: dict) -> str | None:
-    key_map = {
-        "supervisor": "delegations",
-        "research": "research_output",
-        "coding": "coding_output",
-        "summarizer": "summarizer_output",
-        "critic": "final_answer",
-    }
-    key = key_map.get(node_name)
-    if not key:
-        return None
-    value = output.get(key)
-    if isinstance(value, list):
-        return ", ".join(value)
-    return value
+def _elapsed(start_times: dict, name: str) -> int:
+    return int((time.time() - start_times.get(name, time.time())) * 1000)
+
+
+def _iter_count(start_times: dict) -> int:
+    # count how many times supervisor has started
+    return sum(1 for k in start_times if k == "supervisor")

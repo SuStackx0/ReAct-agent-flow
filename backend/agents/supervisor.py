@@ -1,83 +1,38 @@
-from langchain_core.messages import HumanMessage
-from langchain_core.tools import tool
-from pydantic import BaseModel
+from langchain_core.messages import SystemMessage
+from agents.research import research
+from agents.coding import coding
+from agents.summarizer import summarizer
+from agents.critic import critic
 from models.llm import get_llm
-from schemas.state import GraphState
+from schemas.state import AgentState
+
+AGENT_TOOLS = [research, coding, summarizer, critic]
+
+SYSTEM_PROMPT = """You are a supervisor agent that answers questions by delegating to specialist tools.
+
+Available tools:
+- research(query): factual questions, explanations, comparisons
+- coding(task): writing, debugging, or explaining code
+- summarizer(content): merge or condense multiple outputs into one answer
+- critic(draft): review and improve a draft for mistakes and clarity
+
+Strategy:
+1. Call the tools you need to gather information.
+2. Once you have enough, write a final comprehensive answer as plain text — no tool calls.
+3. You have a maximum of 3 iterations. Be efficient: gather first, then synthesize.
+
+When you are satisfied with the information, stop calling tools and return your final answer directly."""
 
 
-class _NoArgs(BaseModel):
-    pass
-
-
-@tool("delegate_to_research", args_schema=_NoArgs)
-def delegate_to_research() -> str:
-    """Delegate fact-finding, explanation, or comparison work to the Research agent."""
-    return ""
-
-
-@tool("delegate_to_coding", args_schema=_NoArgs)
-def delegate_to_coding() -> str:
-    """Delegate code writing, debugging, or code explanation to the Coding agent."""
-    return ""
-
-
-@tool("delegate_to_summarizer", args_schema=_NoArgs)
-def delegate_to_summarizer() -> str:
-    """Delegate merging or condensing of multiple outputs to the Summarizer agent."""
-    return ""
-
-
-@tool("delegate_to_critic", args_schema=_NoArgs)
-def delegate_to_critic() -> str:
-    """Delegate review, mistake-checking, or clarity improvement to the Critic agent."""
-    return ""
-
-
-DELEGATION_TOOLS = [
-    delegate_to_research,
-    delegate_to_coding,
-    delegate_to_summarizer,
-    delegate_to_critic,
-]
-
-TOOL_TO_AGENT = {
-    "delegate_to_research": "research",
-    "delegate_to_coding": "coding",
-    "delegate_to_summarizer": "summarizer",
-    "delegate_to_critic": "critic",
-}
-
-SUPERVISOR_PROMPT = """You are a supervisor that delegates tasks to specialist agents using tools.
-
-Available delegation tools:
-- delegate_to_research: for factual questions, explanations, comparisons
-- delegate_to_coding: for writing, debugging, or explaining code
-- delegate_to_summarizer: for condensing or merging multiple outputs
-- delegate_to_critic: for reviewing mistakes or improving clarity
-
-User request: {user_input}
-
-Call only the tools you need. Do not over-delegate."""
-
-
-async def supervisor_node(state: GraphState) -> dict:
+async def supervisor_node(state: AgentState) -> dict:
     llm = get_llm()
-    bound = llm.bind_tools(DELEGATION_TOOLS)
-    prompt = SUPERVISOR_PROMPT.format(user_input=state["user_input"])
+    bound = llm.bind_tools(AGENT_TOOLS)
 
-    response = await bound.ainvoke([HumanMessage(content=prompt)])
+    # prepend system prompt — supervisor sees the full message history every iteration
+    messages = [SystemMessage(content=SYSTEM_PROMPT)] + state["messages"]
+    response = await bound.ainvoke(messages)
 
-    # deduplicate and filter to recognised tools only — order preserved
-    seen: set[str] = set()
-    delegations: list[str] = []
-    for call in response.tool_calls:
-        agent = TOOL_TO_AGENT.get(call["name"])
-        if agent and agent not in seen:
-            seen.add(agent)
-            delegations.append(agent)
-
-    # fallback: if the model made no tool calls, default to research + summarizer
-    if not delegations:
-        delegations = ["research", "summarizer"]
-
-    return {"agents_to_run": delegations, "delegations": delegations}
+    return {
+        "messages": [response],
+        "iterations": state.get("iterations", 0) + 1,
+    }

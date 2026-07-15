@@ -1,15 +1,13 @@
 from langchain_core.messages import HumanMessage
+from langchain_core.tools import tool
 from models.llm import get_llm
-from schemas.state import GraphState
-
-CODING_PROMPT = """You are a coding agent. Write clean, working code.
-Add a brief explanation only if necessary.
-
-Task: {user_input}"""
 
 
-async def coding_node(state: GraphState) -> dict:
+@tool("coding")
+async def coding(task: str) -> str:
+    """Write, debug, or explain code. Returns working code with minimal explanation."""
     llm = get_llm()
-    prompt = CODING_PROMPT.format(user_input=state["user_input"])
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-    return {"coding_output": response.content.strip()}
+    response = await llm.ainvoke([
+        HumanMessage(content=f"You are a coding agent. Write clean, working code.\n\n{task}")
+    ])
+    return response.content.strip()

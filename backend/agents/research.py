@@ -1,15 +1,13 @@
 from langchain_core.messages import HumanMessage
+from langchain_core.tools import tool
 from models.llm import get_llm
-from schemas.state import GraphState
-
-RESEARCH_PROMPT = """You are a research agent. Provide concise, factual information.
-Keep your response under 200 words. No fluff.
-
-Task: {user_input}"""
 
 
-async def research_node(state: GraphState) -> dict:
+@tool("research")
+async def research(query: str) -> str:
+    """Research factual information, explanations, or comparisons. Returns concise notes."""
     llm = get_llm()
-    prompt = RESEARCH_PROMPT.format(user_input=state["user_input"])
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-    return {"research_output": response.content.strip()}
+    response = await llm.ainvoke([
+        HumanMessage(content=f"You are a research agent. Answer concisely in under 200 words.\n\n{query}")
+    ])
+    return response.content.strip()
