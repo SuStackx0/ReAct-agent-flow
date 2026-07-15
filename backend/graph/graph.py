@@ -39,11 +39,11 @@ def build_graph() -> StateGraph:
         },
     )
 
-    # Critic is an unconditional final review. LangGraph waits for any selected
-    # worker edges before it runs this node.
-    graph.add_edge("supervisor", "critic")
-
     # each worker feeds into critic when done
+    # NOTE: no direct supervisor→critic edge — critic must wait for ALL selected
+    # workers to finish. Direct edge would fire critic immediately after supervisor,
+    # before workers complete. Fallback in supervisor_node guarantees at least one
+    # worker always runs, so critic is always reachable.
     graph.add_edge("research", "critic")
     graph.add_edge("coding", "critic")
     graph.add_edge("summarizer", "critic")
