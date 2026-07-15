@@ -73,7 +73,7 @@ if query:
     agent_states: dict[str, str] = {a: "waiting" for a in AGENTS}
     agent_durations: dict[str, int] = {}
     logs: list[str] = []
-    iteration = 0
+    iteration = [0]   # list so stream() can mutate it without nonlocal
 
     def ts() -> str:
         return time.strftime("%H:%M:%S")
@@ -99,7 +99,7 @@ if query:
 
     def render_iteration() -> None:
         iter_slot.markdown(
-            f'<div class="iter-badge">iteration {iteration} / 3</div>',
+            f'<div class="iter-badge">iteration {iteration[0]} / 3</div>',
             unsafe_allow_html=True,
         )
 
@@ -109,7 +109,6 @@ if query:
     render_iteration()
 
     async def stream() -> None:
-        nonlocal iteration
         async with websockets.connect(BACKEND_WS) as ws:
             await ws.send(json.dumps({"message": query}))
             async for raw in ws:
@@ -122,9 +121,9 @@ if query:
                 if etype == "agent_start":
                     agent_states[agent] = "running"
                     if agent == "supervisor":
-                        iteration += 1
+                        iteration[0] += 1
                         render_iteration()
-                        logs.append(f"[{ts()}] ── iteration {iteration} ──")
+                        logs.append(f"[{ts()}] ── iteration {iteration[0]} ──")
                     logs.append(f"[{ts()}] {agent} started")
 
                 elif etype == "agent_done":

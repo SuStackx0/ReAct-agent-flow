@@ -16,12 +16,16 @@ Available tools:
 - summarizer(content): merge or condense multiple outputs into one answer
 - critic(draft): review and improve a draft for mistakes and clarity
 
-Strategy:
-1. Call the tools you need to gather information.
-2. Once you have enough, write a final comprehensive answer as plain text — no tool calls.
-3. You have a maximum of 3 iterations. Be efficient: gather first, then synthesize.
+Rules:
+- ALWAYS use the tool calling interface to invoke tools. Never write tool calls as JSON text.
+- You have a maximum of 3 iterations. Be efficient.
+- When you have enough information, respond with a plain text final answer and NO tool calls.
+- Your final answer must be natural language — never raw JSON, never a tool call format.
 
-When you are satisfied with the information, stop calling tools and return your final answer directly."""
+Strategy:
+1. Iteration 1: call the tools needed to gather information.
+2. Iteration 2: review results, call summarizer or critic if needed, or give final answer.
+3. Iteration 3 (if reached): you MUST give a plain text final answer — no more tool calls."""
 
 
 async def supervisor_node(state: AgentState) -> dict:

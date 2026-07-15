@@ -43,12 +43,17 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
                     yield AgentEvent(event="agent_done", agent="supervisor",
                                      duration_ms=duration_ms)
                 else:
-                    # no tool calls → this is the final answer
                     final = last.content.strip() if last else ""
-                    yield AgentEvent(event="agent_done", agent="supervisor",
-                                     message=final, duration_ms=duration_ms)
-                    yield AgentEvent(event="final_answer", agent="supervisor",
-                                     message=final)
+                    # guard: if model returned JSON text instead of a real tool call,
+                    # skip — the iteration limit will force a plain answer next round
+                    if _looks_like_json_tool_call(final):
+                        yield AgentEvent(event="agent_done", agent="supervisor",
+                                         duration_ms=duration_ms)
+                    else:
+                        yield AgentEvent(event="agent_done", agent="supervisor",
+                                         message=final, duration_ms=duration_ms)
+                        yield AgentEvent(event="final_answer", agent="supervisor",
+                                         message=final)
 
         # ── individual tool executions ───────────────────────────────────
         elif name in AGENT_TOOL_NAMES:
@@ -66,6 +71,12 @@ async def run_graph(user_input: str) -> AsyncGenerator[AgentEvent, None]:
             elif etype == "on_tool_error":
                 yield AgentEvent(event="agent_error", agent=name,
                                  message=str(event.get("data", {}).get("error", "")))
+
+
+def _looks_like_json_tool_call(text: str) -> bool:
+    """Returns True if the model accidentally returned a tool call as JSON text."""
+    stripped = text.strip()
+    return stripped.startswith("{") and ('"name"' in stripped or '"parameters"' in stripped)
 
 
 def _elapsed(start_times: dict, name: str) -> int:
